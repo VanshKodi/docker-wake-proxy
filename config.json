@@ -1,12 +1,20 @@
 {
-  "check_interval": 30,
+  "check_interval": 600,
   "retry_after": 5,
   "services": [
     {
       "listen_port": 15000,
       "target_port": 15001,
       "container_id": "vaultwarden",
-      "idle_timeout": 30,
+      "idle_timeout": 300,
+      "startup_timeout": 30
+    },
+    {
+      "container_id": "bebdb7e07a01",
+      "listen_port": 15002,
+      "target_port": 15003,
+      "idle_timeout": 600,
+      "retry_after": 5,
       "startup_timeout": 30
     }
   ]

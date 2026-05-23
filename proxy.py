@@ -471,8 +471,9 @@ def cmd_add():
     print("=" * 60)
     print("\n  Next steps:")
     print("    1. Restart the daemon:  proxy stop  →  proxy start")
-    print("    2. Add a tunnel entry in your cloudflared config:")
-    print(f"       url: http://localhost:{listen_port}")
+    print("    2. Add a tunnel entry in your cloudflared config / Cloudflare dashboard:")
+    print(f"       http://host.docker.internal:{listen_port}")
+    print("       (use host.docker.internal when cloudflared runs inside Docker)")
 
 
 def cmd_remove(container_id: str):
