@@ -1,0 +1,13 @@
+{
+  "check_interval": 30,
+  "retry_after": 5,
+  "services": [
+    {
+      "listen_port": 15000,
+      "target_port": 15001,
+      "container_id": "vaultwarden",
+      "idle_timeout": 30,
+      "startup_timeout": 30
+    }
+  ]
+}
