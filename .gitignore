@@ -1,2 +1,3 @@
 .proxy.pid
 __pycache__/
+config.json

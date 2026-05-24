@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG_FILE = os.path.join(PROJECT_DIR, "config.json")
+CONFIG_EXAMPLE_FILE = os.path.join(PROJECT_DIR, "config.example.json")
 PID_FILE    = os.path.join(PROJECT_DIR, ".proxy.pid")
 STATUS_PORT = 19999
 STATUS_URL  = f"http://127.0.0.1:{STATUS_PORT}/_proxy/status"
@@ -21,7 +22,12 @@ class Mapping:
 
 def read_config() -> dict:
     if not os.path.exists(CONFIG_FILE):
-        return {"check_interval": 300, "retry_after": 5, "services": []}
+        if os.path.exists(CONFIG_EXAMPLE_FILE):
+            import shutil
+            shutil.copy(CONFIG_EXAMPLE_FILE, CONFIG_FILE)
+            print(f"Created config.json from {CONFIG_EXAMPLE_FILE}")
+        else:
+            return {"check_interval": 300, "retry_after": 5, "services": []}
     with open(CONFIG_FILE) as f:
         return json.load(f)
 
