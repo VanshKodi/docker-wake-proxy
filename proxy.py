@@ -9,6 +9,8 @@ Usage:
     proxy list                          list services from config.json
     proxy add                           add a service (interactive prompts)
     proxy remove <container_id>         remove a service by container_id
+    proxy edit <container_id>           edit an existing service (interactive)
+    proxy set scan-every <seconds>      set daemon scan interval
 
 Daemon reads config.json from the same folder as this script.
 Status endpoint runs on 127.0.0.1:19999 (internal use only).
@@ -50,6 +52,18 @@ if __name__ == "__main__":
             sys.exit(1)
         from utils.cli import cmd_remove
         cmd_remove(args[1])
+    elif cmd == "edit":
+        if len(args) < 2:
+            print("Usage: proxy edit <container_id>")
+            sys.exit(1)
+        from utils.cli import cmd_edit
+        cmd_edit(args[1])
+    elif cmd == "set":
+        if len(args) < 3 or args[1].lower() != "scan-every":
+            print("Usage: proxy set scan-every <seconds>")
+            sys.exit(1)
+        from utils.cli import cmd_set_scan_every
+        cmd_set_scan_every(args[2])
     else:
         print(f"Unknown command: {cmd}")
         from utils.cli import usage

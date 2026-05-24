@@ -197,6 +197,65 @@ def cmd_remove(container_id: str):
     print(f"Removed '{container_id}'. Restart the daemon for changes to take effect.")
 
 
+def cmd_set_scan_every(seconds: str):
+    if not seconds.isdigit() or int(seconds) < 1:
+        print("Error: scan interval must be a positive integer (seconds).")
+        return
+    data = read_config()
+    data["check_interval"] = int(seconds)
+    write_config(data)
+    print(f"Scan interval set to {seconds}s. Restart the daemon for changes to take effect.")
+
+
+def cmd_edit(container_id: str):
+    data = read_config()
+    services = data.get("services", [])
+    svc = next((s for s in services if s["container_id"] == container_id), None)
+    if svc is None:
+        print(f"No service with container_id '{container_id}' found.")
+        return
+
+    print(f"\n  Editing service '{container_id}' (press Enter to keep current value)\n")
+
+    listen_port = input(f"  Listen port      [{svc['listen_port']}]: ").strip()
+    if listen_port:
+        while not listen_port.isdigit():
+            print("  Must be a number.")
+            listen_port = input(f"  Listen port      [{svc['listen_port']}]: ").strip()
+        svc["listen_port"] = int(listen_port)
+
+    target_port = input(f"  Target port      [{svc['target_port']}]: ").strip()
+    if target_port:
+        while not target_port.isdigit():
+            print("  Must be a number.")
+            target_port = input(f"  Target port      [{svc['target_port']}]: ").strip()
+        svc["target_port"] = int(target_port)
+
+    idle_timeout = input(f"  Idle timeout (s) [{svc.get('idle_timeout', 600)}]: ").strip()
+    if idle_timeout:
+        while not idle_timeout.isdigit():
+            print("  Must be a number.")
+            idle_timeout = input(f"  Idle timeout (s) [{svc.get('idle_timeout', 600)}]: ").strip()
+        svc["idle_timeout"] = int(idle_timeout)
+
+    retry_after = input(f"  Retry-After (s)  [{svc.get('retry_after', 5)}]: ").strip()
+    if retry_after:
+        while not retry_after.isdigit():
+            print("  Must be a number.")
+            retry_after = input(f"  Retry-After (s)  [{svc.get('retry_after', 5)}]: ").strip()
+        svc["retry_after"] = int(retry_after)
+
+    startup_timeout = input(f"  Startup timeout  [{svc.get('startup_timeout', 30)}]: ").strip()
+    if startup_timeout:
+        while not startup_timeout.isdigit():
+            print("  Must be a number.")
+            startup_timeout = input(f"  Startup timeout  [{svc.get('startup_timeout', 30)}]: ").strip()
+        svc["startup_timeout"] = int(startup_timeout)
+
+    write_config(data)
+    print(f"\n  [OK] Service '{container_id}' updated. Restart the daemon for changes to take effect.")
+
+
 def usage():
     print("""
 Usage:
@@ -206,4 +265,6 @@ Usage:
   proxy list                    List services from config.json
   proxy add                     Add a service (interactive)
   proxy remove <container_id>   Remove a service
+  proxy edit <container_id>     Edit an existing service
+  proxy set scan-every <sec>    Set daemon scan interval
 """)
