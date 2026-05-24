@@ -15,9 +15,12 @@ def cmd_start():
     if os.path.exists(PID_FILE):
         with open(PID_FILE) as f:
             pid = f.read().strip()
-        print(f"Daemon appears to be running already (PID {pid}).")
-        print("Run 'proxy stop' first if you want to restart.")
-        return
+        if pid and _pid_alive(int(pid)):
+            print(f"Daemon appears to be running already (PID {pid}).")
+            print("Run 'proxy stop' first if you want to restart.")
+            return
+        print(f"Stale PID file found (PID {pid}) -- cleaning up.")
+        os.remove(PID_FILE)
 
     script = os.path.join(PROJECT_DIR, "proxy.py")
     subprocess.Popen(
@@ -27,12 +30,27 @@ def cmd_start():
     print("Daemon started in a new terminal window.")
 
 
+def _pid_alive(pid: int) -> bool:
+    if os.name == "nt":
+        r = subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True)
+        return str(pid) in r.stdout
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
 def cmd_stop():
     if not os.path.exists(PID_FILE):
         print("No PID file found -- daemon may not be running.")
         return
     with open(PID_FILE) as f:
         pid = int(f.read().strip())
+    if not _pid_alive(pid):
+        print(f"Process {pid} not found -- cleaning up stale PID file.")
+        os.remove(PID_FILE)
+        return
     try:
         if os.name == "nt":
             subprocess.run(["taskkill", "/F", "/PID", str(pid)], check=True)
