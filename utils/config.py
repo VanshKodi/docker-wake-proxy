@@ -17,6 +17,7 @@ class Mapping:
     retry_after: int = 5
     startup_timeout: int = 30
     idle_timeout: int = 600
+    redirect_to: str | None = None
 
 
 def read_config() -> dict:
@@ -45,5 +46,6 @@ def load_config():
             retry_after=item.get("retry_after", default_retry_after),
             startup_timeout=item.get("startup_timeout", 30),
             idle_timeout=item.get("idle_timeout", 600),
+            redirect_to=item.get("redirect_to"),
         ))
     return mappings, check_interval

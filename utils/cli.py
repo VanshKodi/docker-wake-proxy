@@ -59,13 +59,14 @@ def cmd_status():
         print("No services configured.")
         return
 
-    print(f"\n{'CONTAINER':<25} {'LISTEN':>7} {'TARGET':>7} {'STATE':<10} {'IDLE':>10} {'TIMEOUT':>10}")
-    print("-" * 75)
+    print(f"\n{'CONTAINER':<25} {'LISTEN':>7} {'TARGET':>7} {'STATE':<10} {'IDLE':>10} {'TIMEOUT':>10}  {'MODE':<15}")
+    print("-" * 95)
     for s in services:
         state = "running" if s["running"] else "stopped"
         idle = f"{s['idle_seconds']}s" if s["idle_seconds"] is not None else "never hit"
         timeout = f"{s['idle_timeout']}s"
-        print(f"{s['container_id']:<25} {s['listen_port']:>7} {s['target_port']:>7} {state:<10} {idle:>10} {timeout:>10}")
+        mode = "redirect" if s.get("redirect_to") else "proxy"
+        print(f"{s['container_id']:<25} {s['listen_port']:>7} {s['target_port']:>7} {state:<10} {idle:>10} {timeout:>10}  {mode:<15}")
     print()
 
 
@@ -75,12 +76,13 @@ def cmd_list():
     if not services:
         print("No services in config.json.")
         return
-    print(f"\n{'CONTAINER':<25} {'LISTEN':>7} {'TARGET':>7} {'IDLE TIMEOUT':>13} {'RETRY':>6}")
-    print("-" * 65)
+    print(f"\n{'CONTAINER':<25} {'LISTEN':>7} {'TARGET':>7} {'IDLE TIMEOUT':>13} {'RETRY':>6}  {'MODE':<30}")
+    print("-" * 95)
     for s in services:
+        mode = s.get("redirect_to") or "proxy"
         print(
             f"{s['container_id']:<25} {s['listen_port']:>7} {s['target_port']:>7} "
-            f"{s.get('idle_timeout', 600):>12}s {s.get('retry_after', 5):>5}s"
+            f"{s.get('idle_timeout', 600):>12}s {s.get('retry_after', 5):>5}s  {mode:<30}"
         )
     print()
 
@@ -152,7 +154,16 @@ def cmd_add():
     target_port = int(target_port)
 
     print("\n" + "=" * 60)
-    print("  Step 4 -- Optional settings (press Enter for defaults)")
+    print("  Step 4 -- Redirect mode (optional)")
+    print("  " + "-" * 33)
+    print("  If set, the proxy will redirect browsers directly to this URL")
+    print("  instead of proxying traffic. Use this for sites that need")
+    print("  WebSockets, SSE, or other non-HTTP features.\n")
+    print("  Leave empty for normal HTTP proxy mode.\n")
+    redirect_to = input("  Redirect URL (e.g. http://192.168.1.100:15001): ").strip() or ""
+
+    print("\n" + "=" * 60)
+    print("  Step 5 -- Optional settings (press Enter for defaults)")
     print("  " + "-" * 44)
     idle_timeout = input("  Idle timeout seconds   [600]: ").strip() or "600"
     retry_after = input("  Retry-After seconds      [5]: ").strip() or "5"
@@ -165,14 +176,17 @@ def cmd_add():
         print(f"\n  Service '{container_id}' already exists. Remove it first.")
         return
 
-    services.append({
+    svc = {
         "container_id": container_id,
         "listen_port": listen_port,
         "target_port": target_port,
         "idle_timeout": int(idle_timeout),
         "retry_after": int(retry_after),
         "startup_timeout": int(startup_timeout),
-    })
+    }
+    if redirect_to:
+        svc["redirect_to"] = redirect_to
+    services.append(svc)
     write_config(data)
 
     print("\n" + "=" * 60)
@@ -180,7 +194,10 @@ def cmd_add():
     print("=" * 60)
     print("\n  Next steps:")
     print("    1. Restart the daemon:  proxy stop -> proxy start")
-    print("    2. Add a tunnel entry in your cloudflared config / Cloudflare dashboard:")
+    if redirect_to:
+        print("    2. Add a tunnel entry in your Cloudflare dashboard:")
+    else:
+        print("    2. Add a tunnel entry in your cloudflared config / Cloudflare dashboard:")
     print(f"       http://host.docker.internal:{listen_port}")
     print("       (use host.docker.internal when cloudflared runs inside Docker)")
 
@@ -215,7 +232,7 @@ def cmd_edit(container_id: str):
         print(f"No service with container_id '{container_id}' found.")
         return
 
-    print(f"\n  Editing service '{container_id}' (press Enter to keep current value)\n")
+    print(f"\n  Editing service '{container_id}' (press Enter to keep current value, type 'null' to clear redirect)\n")
 
     listen_port = input(f"  Listen port      [{svc['listen_port']}]: ").strip()
     if listen_port:
@@ -251,6 +268,14 @@ def cmd_edit(container_id: str):
             print("  Must be a number.")
             startup_timeout = input(f"  Startup timeout  [{svc.get('startup_timeout', 30)}]: ").strip()
         svc["startup_timeout"] = int(startup_timeout)
+
+    current_redirect = svc.get("redirect_to") or "(none)"
+    redirect_to = input(f"  Redirect URL     [{current_redirect}]: ").strip()
+    if redirect_to:
+        if redirect_to.lower() == "null":
+            svc.pop("redirect_to", None)
+        else:
+            svc["redirect_to"] = redirect_to
 
     write_config(data)
     print(f"\n  [OK] Service '{container_id}' updated. Restart the daemon for changes to take effect.")
