@@ -12,11 +12,10 @@
     {
       "container_id": "stirling-pdf",
       "listen_port": 15002,
-      "target_port": 0,
+      "target_port": 15003,
       "idle_timeout": 600,
       "retry_after": 5,
-      "startup_timeout": 30,
-      "redirect_to": "https://stirling.vanshkodi.in"
+      "startup_timeout": 30
     }
   ]
 }

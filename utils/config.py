@@ -12,12 +12,11 @@ STATUS_URL  = f"http://127.0.0.1:{STATUS_PORT}/_proxy/status"
 @dataclass
 class Mapping:
     listen_port: int
+    target_port: int
     container_id: str
-    target_port: int = 0
     retry_after: int = 5
     startup_timeout: int = 30
     idle_timeout: int = 600
-    redirect_to: str | None = None
 
 
 def read_config() -> dict:
@@ -41,11 +40,10 @@ def load_config():
     for item in data.get("services", []):
         mappings.append(Mapping(
             listen_port=item["listen_port"],
+            target_port=item["target_port"],
             container_id=item["container_id"],
-            target_port=item.get("target_port", 0),
             retry_after=item.get("retry_after", default_retry_after),
             startup_timeout=item.get("startup_timeout", 30),
             idle_timeout=item.get("idle_timeout", 600),
-            redirect_to=item.get("redirect_to"),
         ))
     return mappings, check_interval

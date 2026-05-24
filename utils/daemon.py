@@ -40,11 +40,9 @@ def run_daemon():
             await runner.setup()
             site = web.TCPSite(runner, "0.0.0.0", m.listen_port)
             await site.start()
-            mode = f"redirect \u2192 {m.redirect_to}" if m.redirect_to else "proxy"
-            target = f"127.0.0.1:{m.target_port}" if m.target_port else "(no proxy)"
             log.info(
                 f"Proxy :{m.listen_port} \u2192 '{m.container_id}' "
-                f"@ {target} (idle={m.idle_timeout}s, {mode})"
+                f"@ 127.0.0.1:{m.target_port} (idle={m.idle_timeout}s)"
             )
             runners.append(runner)
 
