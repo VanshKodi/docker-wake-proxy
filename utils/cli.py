@@ -35,7 +35,7 @@ def cmd_stop():
         pid = int(f.read().strip())
     try:
         if os.name == "nt":
-            subprocess.run(["taskkill", "/PID", str(pid)], check=True)
+            subprocess.run(["taskkill", "/F", "/PID", str(pid)], check=True)
         else:
             os.kill(pid, signal.SIGTERM)
         print(f"Sent stop signal to daemon (PID {pid}).")
@@ -66,7 +66,8 @@ def cmd_status():
         idle = f"{s['idle_seconds']}s" if s["idle_seconds"] is not None else "never hit"
         timeout = f"{s['idle_timeout']}s"
         mode = "redirect" if s.get("redirect_to") else "proxy"
-        print(f"{s['container_id']:<25} {s['listen_port']:>7} {s['target_port']:>7} {state:<10} {idle:>10} {timeout:>10}  {mode:<15}")
+        target = s.get("target_port", 0) or "-"
+        print(f"{s['container_id']:<25} {s['listen_port']:>7} {str(target):>7} {state:<10} {idle:>10} {timeout:>10}  {mode:<15}")
     print()
 
 
@@ -80,8 +81,9 @@ def cmd_list():
     print("-" * 95)
     for s in services:
         mode = s.get("redirect_to") or "proxy"
+        target = s.get("target_port", 0) or "-"
         print(
-            f"{s['container_id']:<25} {s['listen_port']:>7} {s['target_port']:>7} "
+            f"{s['container_id']:<25} {s['listen_port']:>7} {str(target):>7} "
             f"{s.get('idle_timeout', 600):>12}s {s.get('retry_after', 5):>5}s  {mode:<30}"
         )
     print()
@@ -138,23 +140,7 @@ def cmd_add():
     listen_port = int(listen_port)
 
     print("\n" + "=" * 60)
-    print("  Step 3 -- Target port")
-    print("  " + "-" * 19)
-    print("  This is the port on the host that your container binds to.")
-    print("  It must match the host-side port in your docker run -p flag.\n")
-    print("  [!] IMPORTANT: Make sure your container uses a STATIC port mapping.")
-    print("     If you used `-P` (random port), or didn't publish ports,")
-    print("     the proxy won't know which port to reach.\n")
-    print("     [OK]  docker run -p 15001:80 ...    (static: host 15001 -> container 80)")
-    print("     [NO]  docker run -P ...             (random port -- avoid)\n")
-    target_port = input("  Target port (e.g. 15001): ").strip()
-    while not target_port.isdigit():
-        print("  Must be a number.")
-        target_port = input("  Target port (e.g. 15001): ").strip()
-    target_port = int(target_port)
-
-    print("\n" + "=" * 60)
-    print("  Step 4 -- Redirect mode (optional)")
+    print("  Step 3 -- Redirect mode (optional)")
     print("  " + "-" * 33)
     print("  If set, the proxy will redirect browsers directly to this URL")
     print("  instead of proxying traffic. Use this for sites that need")
@@ -162,8 +148,28 @@ def cmd_add():
     print("  Leave empty for normal HTTP proxy mode.\n")
     redirect_to = input("  Redirect URL (e.g. http://192.168.1.100:15001): ").strip() or ""
 
-    print("\n" + "=" * 60)
-    print("  Step 5 -- Optional settings (press Enter for defaults)")
+    if not redirect_to:
+        print("\n" + "=" * 60)
+        print("  Step 4 -- Target port")
+        print("  " + "-" * 19)
+        print("  This is the port on the host that your container binds to.")
+        print("  It must match the host-side port in your docker run -p flag.\n")
+        print("  [!] IMPORTANT: Make sure your container uses a STATIC port mapping.")
+        print("     If you used `-P` (random port), or didn't publish ports,")
+        print("     the proxy won't know which port to reach.\n")
+        print("     [OK]  docker run -p 15001:80 ...    (static: host 15001 -> container 80)")
+        print("     [NO]  docker run -P ...             (random port -- avoid)\n")
+        target_port = input("  Target port (e.g. 15001): ").strip()
+        while not target_port.isdigit():
+            print("  Must be a number.")
+            target_port = input("  Target port (e.g. 15001): ").strip()
+        target_port = int(target_port)
+    else:
+        target_port = 0
+
+    step_num = "4" if redirect_to else "5"
+    print(f"\n{'=' * 60}")
+    print(f"  Step {step_num} -- Optional settings (press Enter for defaults)")
     print("  " + "-" * 44)
     idle_timeout = input("  Idle timeout seconds   [600]: ").strip() or "600"
     retry_after = input("  Retry-After seconds      [5]: ").strip() or "5"
@@ -241,12 +247,16 @@ def cmd_edit(container_id: str):
             listen_port = input(f"  Listen port      [{svc['listen_port']}]: ").strip()
         svc["listen_port"] = int(listen_port)
 
-    target_port = input(f"  Target port      [{svc['target_port']}]: ").strip()
+    current_target = svc.get("target_port", 0) or "-"
+    target_port = input(f"  Target port      [{current_target}]: ").strip()
     if target_port:
-        while not target_port.isdigit():
-            print("  Must be a number.")
-            target_port = input(f"  Target port      [{svc['target_port']}]: ").strip()
-        svc["target_port"] = int(target_port)
+        if target_port.lower() in ("0", "-", "null"):
+            svc["target_port"] = 0
+        else:
+            while not target_port.isdigit():
+                print("  Must be a number.")
+                target_port = input(f"  Target port      [{current_target}]: ").strip()
+            svc["target_port"] = int(target_port)
 
     idle_timeout = input(f"  Idle timeout (s) [{svc.get('idle_timeout', 600)}]: ").strip()
     if idle_timeout:
